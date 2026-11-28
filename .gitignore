@@ -1,0 +1,3 @@
+*.zip
+result
+__pycache__/
