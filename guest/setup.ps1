@@ -60,6 +60,14 @@ Set-Reg 'HKCU:\Software\Policies\Microsoft\Office\16.0\Common\privacy' 'usercont
 Set-Reg 'HKCU:\Software\Policies\Microsoft\Office\16.0\Common\privacy' 'downloadcontentdisabled' 2
 Set-Reg 'HKCU:\Software\Policies\Microsoft\Office\16.0\Common\privacy' 'controllerconnectedservicesenabled' 2
 Set-Reg 'HKCU:\Software\Policies\Microsoft\Office\16.0\Common\SignIn' 'SignInOptions' 3
+# The first-run notices ("Microsoft respects your privacy" and the two after it) and the file
+# format question count as answered. Clicking them away in PowerPoint once sets the same values;
+# otherwise the snapshot would open them in front of every slide show.
+$anon = 'HKCU:\Software\Microsoft\Office\16.0\Common\Privacy\SettingsStore\Anonymous'
+foreach ($v in 'RequiredDiagnosticDataNoticeVersion', 'OptionalDiagnosticDataConsentVersion', 'ConnectedExperiencesNoticeVersion') {
+    Set-Reg $anon $v 1
+}
+Set-Reg 'HKCU:\Software\Microsoft\Office\16.0\Common\General' 'ShownFileFmtPrompt' 1
 
 # 4. Fonts from fonts\ (Aptos, Calibri, Cambria, ...): copied and registered for all
 #    users. Existing files are kept (system fonts such as Segoe UI are protected).
