@@ -1,8 +1,12 @@
-# view-pptx guest setup. Run from the tools CD in an elevated PowerShell, signed in as the
-# account that should log on automatically (a local account without a password):
+# view-pptx guest setup. Signed in as the account that should log on automatically (a local
+# account without a password), double-click setup.cmd on the tools CD, or run in an elevated
+# PowerShell:
 #   powershell -ExecutionPolicy Bypass -File X:\setup.ps1
 # Safe to run again. This script never reads or sets a password.
+#   -Quiet     no questions at the end (view-pptx-setup ps --setup)
+#   -Shutdown  shut Windows down when done (the unattended install)
 #Requires -RunAsAdministrator
+param([switch]$Quiet, [switch]$Shutdown)
 $ErrorActionPreference = 'Stop'
 $cd = Split-Path -Parent $MyInvocation.MyCommand.Path
 $dir = 'C:\view-pptx'
@@ -53,7 +57,7 @@ Set-Reg 'HKCU:\Software\Policies\Microsoft\Office\16.0\Common\privacy' 'download
 Set-Reg 'HKCU:\Software\Policies\Microsoft\Office\16.0\Common\privacy' 'controllerconnectedservicesenabled' 2
 Set-Reg 'HKCU:\Software\Policies\Microsoft\Office\16.0\Common\SignIn' 'SignInOptions' 3
 
-# 4. Fonts from fonts\ (Aptos, Calibri, Segoe UI families, ...): copied and registered for all
+# 4. Fonts from fonts\ (Aptos, Calibri, Cambria, ...): copied and registered for all
 #    users. Existing files are kept (system fonts such as Segoe UI are protected).
 $fontKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
 Get-ChildItem (Join-Path $cd 'fonts') -Recurse -File -ErrorAction SilentlyContinue |
@@ -84,6 +88,8 @@ Set-Reg $wl 'AutoAdminLogon' '1' 'String'
 Set-Reg $wl 'DefaultUserName' $env:USERNAME 'String'
 Set-Reg $wl 'DefaultDomainName' $env:COMPUTERNAME 'String'
 if (-not (Get-ItemProperty $wl -Name DefaultPassword -ErrorAction SilentlyContinue)) { Set-Reg $wl 'DefaultPassword' '' 'String' }
+# A logon count (an answer file's AutoLogon sets one) would switch the automatic logon off again.
+Remove-ItemProperty $wl -Name AutoLogonCount -ErrorAction SilentlyContinue
 
 # 7. A quiet guest: no sleep, screen-off, hibernation, lock screen, screensaver, AutoPlay,
 #    toasts, first-logon animation, Windows Update or time sync (the host sets the clock).
@@ -107,12 +113,22 @@ Set-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\Keyboard Layout' 'Scancode Map' 
 Set-Reg 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' 'NoWinKeys' 1
 
 foreach ($svc in 'wuauserv', 'UsoSvc', 'W32Time') {
-    try { Stop-Service $svc -Force -ErrorAction Stop; Set-Service $svc -StartupType Disabled -ErrorAction Stop }
+    # Disabled first, then stopped without waiting: Windows may have started the update service
+    # again (its self-repair), and waiting for it to stop can take minutes.
+    try { Set-Service $svc -StartupType Disabled -ErrorAction Stop; Stop-Service $svc -Force -NoWait -ErrorAction Stop }
     catch { Write-Warning "could not disable ${svc}: $($_.Exception.Message)" }
 }
 
 Write-Host ''
 Write-Host "PowerPoint: $(if ($ppt) { $ppt.FullName } else { 'MISSING' })"
-Write-Host 'Next: reboot and check that the desktop appears without a sign-in screen; open PowerPoint'
-Write-Host 'once, dismiss any dialog and close it; shut Windows down; then on the host run'
-Write-Host '`view-pptx-setup capture`.'
+if ($Shutdown) {
+    if ($ppt) { Stop-Computer -Force; return }
+    # Without PowerPoint there is nothing to capture yet: stay up, so this can be read and fixed.
+    Write-Warning 'PowerPoint is missing, so Windows stays up: fix that, run setup.ps1 again, shut down.'
+    Read-Host 'Press Enter to close this window' | Out-Null
+    return
+}
+if ($Quiet) { return }
+Write-Host 'Next: shut Windows down. view-pptx-setup then offers to capture the snapshot; that'
+Write-Host 'checks the automatic logon and starts PowerPoint once by itself.'
+if ((Read-Host 'Shut Windows down now? [Y/n]') -notmatch '^\s*n') { Stop-Computer -Force }
