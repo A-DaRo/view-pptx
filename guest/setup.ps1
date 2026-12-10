@@ -39,7 +39,11 @@ if (-not $ppt) {
     }
     if (Test-Path $odt) {
         Write-Host 'Installing PowerPoint (Office Deployment Tool) ...'
-        Copy-Item "$cd\odt-powerpoint.xml" "$dir\odt-powerpoint.xml" -Force
+        $config = Get-Content -Raw "$cd\odt-powerpoint.xml"
+        # With nobody at the screen (-Quiet, -Shutdown) the installer shows no window: its last
+        # one ("You're all set") waits for a click on Close, and so would this script.
+        if ($Quiet -or $Shutdown) { $config = $config -replace 'Display Level="Full"', 'Display Level="None"' }
+        Set-Content -Encoding ASCII "$dir\odt-powerpoint.xml" $config
         Start-Process $odt -ArgumentList '/configure', "$dir\odt-powerpoint.xml" -Wait
         $ppt = Find-PowerPoint
     }
