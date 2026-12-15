@@ -1,5 +1,6 @@
 <!-- Office Deployment Tool: Microsoft 365 Apps, PowerPoint only, no updates, no activation.
-     setup.ps1 runs `setup.exe /configure odt-powerpoint.xml` (network needed once). -->
+     setup.ps1 runs `setup.exe /configure odt-powerpoint.xml` (network needed once); without
+     anyone at the screen (setup.ps1 -Quiet or -Shutdown) it sets Display Level to None. -->
 <Configuration>
   <Add OfficeClientEdition="64" Channel="Current">
     <Product ID="O365ProPlusRetail">

@@ -1,3 +1,4 @@
 *.zip
 result
 __pycache__/
+*.iso
